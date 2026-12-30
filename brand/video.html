@@ -1,0 +1,117 @@
+<!doctype html><meta charset="utf-8"><title>Gren tanıtım videosu</title>
+<body style="background:#222;color:#fff;font:16px system-ui"><p id="s">Hazırlanıyor…</p><canvas id="v" width="1080" height="1920" style="height:80vh"></canvas>
+<script type="module">
+// Adres sonuna ?t=3.2&l=tr yazınca yalnızca o anı gösterir; ?hepsi iki dilde bütün videoyu üretir.
+import { toneScene, filmLook } from "/lib/grain";
+import { BOX, drawLogo } from "/lib/logo";
+const YEL = "#f0c75e", INK = "#1d1d1f", FPS = 30, LEN = 12.6, q = new URLSearchParams(location.search);
+const names = [];
+for (let i = 0, n = +(await (await fetch("/fonts")).text()); i < n; i++) { const f = new FontFace(`Kit${i}`, `url(/font${i})`, { weight: "100 900" }); document.fonts.add(await f.load()); names.push(`Kit${i}`); }
+const FF = names.join(",") + ",sans-serif", c = v.getContext("2d");
+const L = {
+  tr: { can: "Parti filmi", a: ["Bu gece kimse", "fotoğraflara bakamıyor."], b: ["Herkes çekiyor."], c: ["Film bekliyor."], d: ["Sonra hepsi", "birlikte açılıyor."], end: ["Bu gece çek.", "Yarın gör."] },
+  en: { can: "Party film", a: ["Nobody gets to see", "the photos tonight."], b: ["Everyone shoots."], c: ["The film waits."], d: ["Then it all", "opens at once."], end: ["Shoot tonight.", "See it tomorrow."] },
+};
+const mk = (w, h) => { const cv = document.createElement("canvas"); cv.width = w; cv.height = h; return cv; };
+// Kareler: ilk çıkan en altta durur.
+const SHOTS = [["bogaz", "aksam", "gunes"], ["top", "gece", "gece"], ["masa", "gunes", "vintage"], ["balon", "aksam", "pastel"], ["eller", "aksam", "flas"], ["pasta", "gunes", "gunes"]].map(([s, t, l]) => {
+  const pos = toneScene(s, t, 900, 783, 0); filmLook(pos.getContext("2d", { willReadFrequently: true }), l);
+  const neg = mk(900, 783), n = neg.getContext("2d"); n.filter = "invert(1) grayscale(.45) brightness(.75)"; n.drawImage(pos, 0, 0); n.filter = "none"; n.globalCompositeOperation = "multiply"; n.fillStyle = "#c9713c"; n.fillRect(0, 0, 900, 783);
+  return { pos, neg };
+});
+function label(text) {
+  const cv = mk(1640, 700), x2 = cv.getContext("2d"); x2.fillStyle = YEL; x2.fillRect(0, 0, 1640, 700); x2.fillStyle = INK; x2.fillRect(0, 560, 1640, 140);
+  for (const x of [0, 820]) { drawLogo(x2, x + 410, 90, 360 * (BOX.word[3] / BOX.word[2]), INK); x2.fillStyle = INK; x2.font = `600 46px ${FF}`; x2.fillText(text, x + 236, 330); for (let i = 0; i < 12; i++) if ((i * 7 + 3) % 5 > 1) x2.fillRect(x + 236 + i * 26, 400, 18, 96); x2.fillStyle = YEL; x2.font = `700 60px ${FF}`; x2.fillText("35 mm", x + 236, 652); }
+  return cv;
+}
+const clamp = (x) => Math.min(1, Math.max(0, x)), e = (t, a, b) => { const p = clamp((t - a) / (b - a)); return p * p * (3 - 2 * p); }, pop = (t, a, d = 0.35) => { const p = clamp((t - a) / d) - 1; return 1 + 2.2 * p ** 3 + 1.2 * p ** 2; };
+
+const D = 440, PW = 300, PH = 261, GAP = 20, STEP = PH + GAP, SH = 431, FULL = D / 2 + GAP + 6 * STEP;
+const SHOT_AT = [0, 1, 2, 3, 4, 5].map((i) => 3.05 + i * 0.41), DEV_AT = [5, 4, 3, 2, 1, 0].map((i) => 7.95 + i * 0.3); // DEV_AT[i]: i. karenin renklendiği an
+function drawCan(w, turn, tex, z) {
+  const R = w / 2, h = w * 1.36, top = -h / 2, bow = R * 0.13, step = 1.5 / z;
+  const metal = c.createLinearGradient(-R, 0, R, 0); [[0, "#2c2c2f"], [0.26, "#c5c5ca"], [0.36, "#fafafc"], [0.64, "#8a8a90"], [1, "#1d1d20"]].forEach(([s, k]) => metal.addColorStop(s, k));
+  const tube = (r, a, b, fill) => { const y = bow * (r / R); c.beginPath(); c.ellipse(0, a, r, y, 0, Math.PI, 0, true); c.lineTo(r, b); c.ellipse(0, b, r, y, 0, 0, Math.PI); c.closePath(); c.fillStyle = fill; c.fill(); };
+  const lid = (r, a, fill) => { c.beginPath(); c.ellipse(0, a, r, bow * (r / R), 0, 0, 7); c.fillStyle = fill; c.fill(); }, cap = w * 0.085;
+  tube(R * 1.05, top + h - cap, top + h, metal);
+  for (let d = -R; d < R; d += step) { const a = Math.asin(clamp((d + step / 2 + R) / (2 * R)) * 2 - 1), u = (((a + turn) / (2 * Math.PI) + 0.25) % 1 + 1) % 1; c.drawImage(tex, Math.min(1638, u * 1640), 0, 1.5, 700, d, top + cap + bow * Math.cos(a), step + 0.6 / z, h - 2 * cap); }
+  const shade = c.createLinearGradient(-R, 0, R, 0); [[0, "#000000b8"], [0.24, "#00000014"], [0.36, "#ffffff59"], [0.5, "#ffffff00"], [1, "#000000c4"]].forEach(([s, k]) => shade.addColorStop(s, k));
+  tube(R + 0.5, top + cap, top + h - cap, shade); tube(R * 1.05, top, top + cap, metal); lid(R * 1.05, top, "#8f8f95"); lid(R * 0.95, top, "#55555a");
+  tube(R * 0.34, top - w * 0.1, top, metal); lid(R * 0.34, top - w * 0.1, "#3a3a3e"); lid(R * 0.2, top - w * 0.1, "#0c0c0d");
+}
+function words(lines, y, size, alpha, { color = "#fff", rise = 0, weight = 750, max = 900 } = {}) {
+  if (alpha <= 0) return; c.save(); c.globalAlpha = alpha; c.fillStyle = color; c.textAlign = "center";
+  const set = () => { c.font = `${weight} ${size}px ${FF}`; c.letterSpacing = `${-size * 0.035}px`; }; set();
+  while (Math.max(...lines.map((l) => c.measureText(l).width)) > max) { size -= 2; set(); }
+  lines.forEach((l, i) => c.fillText(l, 540, y + rise + i * size * 1.1)); c.restore();
+}
+function print(im, x, y, w, rot, s) {
+  if (s <= 0) return; const h = w * 783 / 900, p = w * 0.05;
+  c.save(); c.translate(x, y); c.rotate(rot); c.scale(s, s); c.shadowColor = "#0007"; c.shadowBlur = 40; c.shadowOffsetY = 16; c.fillStyle = "#fffdf8"; c.fillRect(-w / 2 - p, -h / 2 - p, w + 2 * p, h + p * 3.4); c.shadowColor = "#0000"; c.drawImage(im, -w / 2, -h / 2, w, h); c.restore();
+}
+function frame(t, T, tex) {
+  const g = c.createRadialGradient(540, 1040, 60, 540, 1040, 1100); g.addColorStop(0, "#3a2413"); g.addColorStop(1, "#050302"); c.fillStyle = g; c.fillRect(0, 0, 1080, 1920);
+  const lie = e(t, 2.35, 2.95), len = (D / 2 + GAP) * lie + STEP * SHOT_AT.reduce((s, a) => s + e(t, a, a + 0.26), 0);
+  // Kamera: dünyadaki wy noktası ekranda y=1040'a gelir.
+  const near = e(t, 7.55, 7.9), mid = e(t, 5.45, 6.3);
+  let z = 1.35 + (1.05 - 1.35) * lie, wy = 320 * lie; wy += (1080 + 60 * clamp((t - 6.3) / 1.3) - wy) * mid;
+  const stop = FULL - 6 * STEP + PH / 2 + STEP * DEV_AT.slice(0, 5).reduce((s, a) => s + e(t, a - 0.2, a + 0.02), 0);
+  wy += (stop - wy) * near; z += (1.95 - z) * near;
+  c.save(); c.translate(540, 1040); c.scale(z, z); c.translate(0, -wy);
+  if (lie > 0) {
+    c.save(); c.beginPath(); c.rect(-600, 0, 1200, 4000); c.clip();
+    c.fillStyle = "#33190f"; c.beginPath(); c.roundRect(-SH / 2, -60, SH, len + 60, [0, 0, 50, 22]); c.fill();
+    c.fillStyle = "#0b0604"; const hole = 28; for (let y = len - 56; y > 0; y -= hole * 2) for (const x of [-SH / 2 + 18, SH / 2 - 18 - hole]) { c.beginPath(); c.roundRect(x, y, hole, hole, 7); c.fill(); }
+    SHOTS.forEach((s, i) => {
+      const y = len - (i + 1) * STEP; if (y < -PH) return; const dev = e(t, DEV_AT[i], DEV_AT[i] + 0.2);
+      c.save(); c.beginPath(); c.roundRect(-PW / 2, y, PW, PH, 9); c.clip(); c.drawImage(s.neg, -PW / 2, y, PW, PH);
+      if (dev) { c.globalAlpha = dev; c.drawImage(s.pos, -PW / 2, y, PW, PH); c.globalAlpha = Math.sin(dev * Math.PI) * 0.6; c.fillStyle = "#ffe9c8"; c.fillRect(-PW / 2, y, PW, PH); }
+      c.restore();
+    });
+    const dark = c.createLinearGradient(0, D * 0.3, 0, D * 0.85); dark.addColorStop(0, "#000000d9"); dark.addColorStop(1, "#0000"); c.fillStyle = dark; c.fillRect(-SH / 2, 0, SH, Math.min(len, D * 0.85)); c.restore();
+  }
+  if (near < 1) { const b = pop(t, 0, 0.5); c.save(); c.rotate(lie * Math.PI / 2); c.scale(0.9 + 0.1 * b, 0.9 + 0.1 * b); drawCan(D, (e(t, 0.15, 2.3) + len / 700) * Math.PI * 2, tex, z); c.restore(); }
+  c.restore();
+  // Deklanşör anında kısa parlama
+  const fl = Math.max(0, ...SHOT_AT.map((a) => t >= a ? 1 - (t - a) / 0.14 : 0)); if (fl) { c.fillStyle = `rgba(255,248,232,${fl * 0.55})`; c.fillRect(0, 0, 1080, 1920); }
+  const wait = e(t, 5.6, 6) * (1 - e(t, 7.5, 7.7)); if (wait) { c.fillStyle = `rgba(0,0,0,${wait * 0.62})`; c.fillRect(0, 0, 1080, 1920); }
+  const top = c.createLinearGradient(0, 0, 0, 640); top.addColorStop(0, "#000000e6"); top.addColorStop(0.72, "#000000cc"); top.addColorStop(1, "#0000"); c.globalAlpha = near; c.fillStyle = top; c.fillRect(0, 0, 1080, 640); c.globalAlpha = 1;
+  const say = (l, a, b, y = 330) => { const i = a ? e(t, a, a + 0.25) : 1; words(l, y, 104, i * (1 - e(t, b - 0.2, b)), { rise: (1 - i) * 36 }); };
+  say(T.a, 0, 2.5); say(T.b, 2.85, 5.55, 380); say(T.c, 5.7, 7.6, 380); say(T.d, 7.7, 10.6);
+  if (wait) { const s = Math.round(27720 * (1 - e(t, 5.75, 7.45))), two = (n) => String(n).padStart(2, "0"), d = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(two).join(":"); c.save(); c.globalAlpha = wait; c.fillStyle = "#fff"; c.textAlign = "center"; c.font = `700 190px ${FF}`; c.fontKerning = "none"; [...d].forEach((ch, i) => c.fillText(ch, 540 + [-385, -265, -172, -78, 40, 134, 228, 348][i] + 18, 1100)); c.restore(); }
+  if (t > 10.1) {
+    c.fillStyle = YEL; c.beginPath(); c.arc(540, 1040, 1500 * e(t, 10.1, 10.5), 0, 7); c.fill();
+    print(SHOTS[4].pos, 300, 330, 430, -0.12, pop(t, 10.45)); print(SHOTS[5].pos, 785, 400, 430, 0.09, pop(t, 10.57)); print(SHOTS[0].pos, 320, 1640, 440, 0.08, pop(t, 10.69)); print(SHOTS[3].pos, 790, 1700, 430, -0.1, pop(t, 10.81));
+    const a = e(t, 10.5, 10.75); if (a) { c.save(); c.globalAlpha = a; drawLogo(c, 540, 760, 170, INK); c.restore(); }
+    const b = e(t, 10.7, 10.95); words(T.end, 1090, 100, b, { color: INK, rise: (1 - b) * 30 }); words(["grencamera.com"], 1320, 56, e(t, 10.95, 11.2), { color: INK, weight: 600 });
+  }
+}
+// Sesler sitedeki deklanşörle aynı yöntemle, gürültüden üretilir.
+async function sound() {
+  const ac = new OfflineAudioContext(1, 48000 * LEN, 48000), out = ac.createDynamicsCompressor(); out.connect(ac.destination);
+  const tick = (at, freq, vol, len, Q = 1.1) => { const n = Math.ceil(48000 * len), b = ac.createBuffer(1, n, 48000), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = b; f.type = "bandpass"; f.frequency.value = freq; f.Q.value = Q; g.gain.value = vol; s.connect(f).connect(g).connect(out); s.start(at); };
+  const tone = (at, f0, f1, vol, len) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(f1, at + len); g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.001, at + len); o.connect(g).connect(out); o.start(at); o.stop(at + len); };
+  for (let i = 0; i < 26; i++) tick(0.1 + i * 0.085, 1500 + (i % 2) * 500, 0.35, 0.028);
+  tone(2.4, 160, 60, 0.5, 0.35);
+  for (const a of SHOT_AT) { tick(a, 3200, 1.6, 0.03); tick(a + 0.012, 900, 1.8, 0.05); tick(a + 0.09, 2300, 1.2, 0.035); for (let i = 0; i < 3; i++) tick(a + 0.17 + i * 0.06, 1500 + (i % 2) * 500, 0.45, 0.028); }
+  for (let i = 0; i < 9; i++) tick(5.75 + i * 0.2, i % 2 ? 1500 : 1900, 0.9, 0.05, 4);
+  tone(7.55, 110, 42, 0.9, 0.5);
+  [523, 587, 659, 784, 880, 1047].forEach((f, i) => { tone(7.95 + i * 0.3, f, f, 0.28, 0.6); tick(7.95 + i * 0.3, 2600, 0.6, 0.03); });
+  for (const f of [262, 392, 523, 659]) tone(10.2, f, f, 0.22, 2.2);
+  const d = (await ac.startRendering()).getChannelData(0), b = new DataView(new ArrayBuffer(44 + d.length * 2)), w = (o, s) => [...s].forEach((x, i) => b.setUint8(o + i, x.charCodeAt(0)));
+  w(0, "RIFF"); b.setUint32(4, 36 + d.length * 2, true); w(8, "WAVEfmt "); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, 48000, true); b.setUint32(28, 96000, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); w(36, "data"); b.setUint32(40, d.length * 2, true);
+  d.forEach((x, i) => b.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x)) * 32000, true)); return b.buffer;
+}
+const send = async (p, body) => { const r = await fetch("/" + p, { method: "POST", body }); if (!r.ok) throw new Error(p + " " + await r.text()); };
+window.show = (t, l = "tr") => frame(t, L[l], label(L[l].can));
+if (q.has("hepsi")) {
+  const wav = await sound();
+  for (const l of ["tr", "en"]) {
+    const tex = label(L[l].can), n = Math.round(LEN * FPS); await send(`video/${l}/ses.wav`, wav);
+    let wait = [];
+    for (let i = 0; i < n; i++) { frame(i / FPS, L[l], tex); const b = await new Promise((k) => v.toBlob(k, "image/jpeg", 0.95)); wait.push(send(`video/${l}/${String(i).padStart(4, "0")}.jpg`, b)); if (wait.length > 7) { await Promise.all(wait); wait = []; s.textContent = `${l} ${i}/${n}`; } }
+    await Promise.all(wait); s.textContent = `${l} birleştiriliyor`; await send(`video/${l}/bitti`, "");
+  }
+  s.textContent = "BİTTİ";
+} else { show(+(q.get("t") ?? 0), q.get("l") ?? "tr"); s.textContent = "HAZIR"; }
+</script>

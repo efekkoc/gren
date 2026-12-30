@@ -1,0 +1,87 @@
+<!doctype html><meta charset="utf-8"><title>Gren marka dosyaları</title>
+<body style="background:#222;color:#fff;font:16px system-ui"><p id="s">Çiziliyor…</p><div id="o" style="display:flex;flex-wrap:wrap;gap:12px"></div>
+<script type="module">
+import { toneScene, filmLook, FILMS, LOOKS } from "/lib/grain";
+import { drawLogo } from "/lib/logo";
+const YEL = "#f0c75e", INK = "#1d1d1f", F = "Kit, sans-serif";
+// Yazı tipi parçalı geliyor; harfi hangisi içeriyorsa tarayıcı ondan alır.
+const names = [];
+for (let i = 0, n = +(await (await fetch("/fonts")).text()); i < n; i++) { const f = new FontFace(`Kit${i}`, `url(/font${i})`, { weight: "100 900" }); document.fonts.add(await f.load()); names.push(`Kit${i}`); }
+const FF = names.join(",") + ",sans-serif";
+const mk = (w, h) => { const cv = document.createElement("canvas"); cv.width = w; cv.height = h; return cv.getContext("2d", { willReadFrequently: true }); };
+const shot = (scene, tone, look, w, h) => { const cv = toneScene(scene, tone, w, h, 0); filmLook(cv.getContext("2d", { willReadFrequently: true }), look); return cv; };
+function text(c, lines, x, y, size, { align = "left", color = "#fff", weight = 700, lead = 1.06, max } = {}) {
+  c.save(); c.fillStyle = color; c.textAlign = align;
+  c.letterSpacing = `${-size * 0.035}px`; c.font = `${weight} ${size}px ${FF}`;
+  while (max && Math.max(...lines.map((l) => c.measureText(l).width)) > max) { size -= 2; c.font = `${weight} ${size}px ${FF}`; }
+  lines.forEach((l, i) => c.fillText(l, x, y + i * size * lead)); c.restore(); return size;
+}
+function print(c, im, cx, cy, w, rot, note) {
+  const h = w * im.height / im.width, p = w * 0.045, foot = w * (note ? 0.15 : 0.1);
+  c.save(); c.translate(cx, cy); c.rotate(rot); c.shadowColor = "#0008"; c.shadowBlur = w * 0.09; c.shadowOffsetY = w * 0.04;
+  c.fillStyle = "#fffdf8"; c.fillRect(-w / 2 - p, -h / 2 - p, w + p * 2, h + p + foot); c.shadowColor = "#0000";
+  c.drawImage(im, -w / 2, -h / 2, w, h);
+  if (note) text(c, [note], 0, h / 2 + foot * 0.66, w * 0.062, { align: "center", color: INK, weight: 600, max: w * 0.95 });
+  c.restore();
+}
+function can(c, x, y, h, fill, ink) {
+  const w = h * 0.65, cap = h * 0.065, metal = c.createLinearGradient(x, 0, x + w, 0);
+  [[0, "#3a3a3d"], [0.28, "#c5c5ca"], [0.38, "#fafafc"], [0.66, "#8a8a90"], [1, "#2a2a2d"]].forEach(([o, k]) => metal.addColorStop(o, k));
+  c.fillStyle = "#4a4a4e"; c.fillRect(x + w * 0.34, y - cap, w * 0.32, cap * 1.2);
+  c.fillStyle = fill; c.fillRect(x, y, w, h);
+  const sh = c.createLinearGradient(x, 0, x + w, 0); [[0, "#0000004d"], [0.26, "#00000000"], [0.38, "#ffffff57"], [0.54, "#ffffff00"], [0.55, "#00000000"], [1, "#00000061"]].forEach(([o, k]) => sh.addColorStop(o, k));
+  c.fillStyle = sh; c.fillRect(x, y, w, h);
+  c.fillStyle = metal; for (const q of [y, y + h - cap]) { c.beginPath(); c.roundRect(x - w * 0.03, q, w * 1.06, cap, cap * 0.3); c.fill(); }
+  drawLogo(c, x + w / 2, y + h * 0.17, h * 0.19, ink);
+}
+async function out(c, path) {
+  const jpg = path.endsWith("jpg"), b = await new Promise((k) => c.canvas.toBlob(k, jpg ? "image/jpeg" : "image/png", 0.92));
+  const r = await fetch("/" + path, { method: "POST", body: b }); if (!r.ok) throw new Error(path + await r.text());
+  c.canvas.style.cssText = "height:300px"; c.canvas.title = path; o.append(c.canvas); s.textContent = path;
+}
+const L = {
+  tr: { hero: ["Bu gece çek.", "Yarın gör."], sub: "Partinin ortak film kamerası", how: ["Kodu okut.", "Çekmeye başla."], steps: ["Kodu masaya koy", "Herkes kendi telefonuyla çeksin", "Rulo hep birlikte açılsın"], films: ["Altı film,", "altı ruh hali"], fn: ["Güneş", "Vintage", "Gece", "Flaş", "Pastel", "Mono"], mis: ["Geceyi fotoğraf", "avına çevir."], ml: ["Dans eden biri", "En dağınık masa", "Buradaki en iyi ayakkabı", "Sadece eller, yüz yok", "Ayakta kalan son kişi"], priv: ["Fotoğrafların", "bizi ilgilendirmez."], pp: "Telefondan çıkmadan şifrelenir. Biz de açamayız." },
+  en: { hero: ["Shoot tonight.", "See it tomorrow."], sub: "The shared film camera for your party", how: ["Scan the code.", "Start shooting."], steps: ["Put the code on the table", "Everyone shoots on their own phone", "The roll opens for all of you"], films: ["Six films,", "six moods"], fn: ["Sun", "Vintage", "Night", "Flash", "Pastel", "Mono"], mis: ["Turn the night into", "a photo hunt."], ml: ["Someone dancing", "The messiest table", "The best shoes here", "Hands, no faces", "The last person standing"], priv: ["Your photos are", "none of our business."], pp: "Encrypted before they leave the phone. We can't open them." },
+};
+const CANS = { butter: [YEL, INK], peach: ["#ef9a6e", INK], teal: ["#2c7585", "#fff"], lilac: ["#b7a6dc", INK], sky: ["#9fc4e4", INK], graphite: ["#333336", "#fff"] };
+const scrim = (c, y0, y1, a) => { const q = c.createLinearGradient(0, y0, 0, y1); q.addColorStop(0, "#0000"); q.addColorStop(1, a); c.fillStyle = q; c.fillRect(0, Math.min(y0, y1), c.canvas.width, Math.abs(y1 - y0)); };
+
+const SITE = "grencamera.com";
+const site = (c, color) => text(c, [SITE], 1008, 1278, 38, { align: "right", color, weight: 600 });
+
+for (const [l, t] of Object.entries(L)) {
+  // link önizlemesi
+  for (const p of l === "en" ? ["app/(en)/opengraph-image.jpg", "app/(room)/opengraph-image.jpg"] : ["app/(tr)/opengraph-image.jpg"]) {
+    const c = mk(1200, 630); c.fillStyle = YEL; c.fillRect(0, 0, 1200, 630);
+    print(c, shot("top", "gece", "gece", 900, 675), 985, 225, 400, 0.1); print(c, shot("pasta", "gunes", "gunes", 900, 675), 890, 415, 430, -0.07);
+    drawLogo(c, 176, 76, 84, INK); text(c, t.hero, 66, 340, 82, { color: INK, max: 540 }); text(c, [t.sub], 66, 520, 32, { color: INK, weight: 550, max: 540 });
+    await out(c, p);
+  }
+  // kapaklar: ortadaki güvenli alanda yazı
+  for (const [n, w, h, sh] of [["x", 1500, 500, 500], ["youtube", 2560, 1440, 423], ["facebook", 1640, 624, 560]]) {
+    const c = mk(w, h), k = sh / 500, z = h / 500; c.fillStyle = YEL; c.fillRect(0, 0, w, h);
+    const im = [["top", "gece", "gece"], ["eller", "aksam", "flas"], ["pasta", "gunes", "gunes"], ["masa", "gunes", "vintage"]].map((q) => shot(...q, 1000, 750));
+    const pw = Math.min(300 * z, w * 0.21);
+    print(c, im[0], w * 0.075, h * 0.27, pw, -0.13); print(c, im[1], w * 0.15, h * 0.76, pw, 0.08);
+    print(c, im[3], w * 0.93, h * 0.26, pw, 0.1); print(c, im[2], w * 0.855, h * 0.75, pw, -0.07);
+    drawLogo(c, w / 2, h / 2 - 150 * k, 130 * k, INK);
+    text(c, [t.hero.join(" ")], w / 2, h / 2 + 72 * k, 62 * k, { align: "center", color: INK, max: w * 0.42 }); text(c, [t.sub], w / 2, h / 2 + 124 * k, 30 * k, { align: "center", color: INK, weight: 550, max: w * 0.42 });
+    await out(c, `brand/kapak/${n}-${l}.jpg`);
+  }
+  const P = (n) => `brand/gonderi/${n}-${l}.jpg`;
+  { const c = mk(1080, 1350); c.drawImage(shot("bogaz", "aksam", "gunes", 1080, 1350), 0, 0); scrim(c, 500, 0, "#000000a8"); text(c, t.hero, 72, 190, 140, { max: 936 }); drawLogo(c, 190, 1200, 86, "#fff", YEL); text(c, [SITE], 76, 430, 46, { weight: 600 }); await out(c, P("1-slogan")); }
+  { const c = mk(1080, 1350); c.fillStyle = "#9fc4e4"; c.fillRect(0, 0, 1080, 1350); text(c, t.how, 72, 190, 124, { color: INK, max: 936 });
+    t.steps.forEach((x, i) => { const y = 520 + i * 220; c.fillStyle = INK; c.beginPath(); c.arc(130, y, 58, 0, 7); c.fill(); text(c, [`${i + 1}`], 130, y + 21, 60, { align: "center", color: "#9fc4e4" }); text(c, [x], 226, y + 19, 56, { color: INK, weight: 600, max: 780 }); });
+    drawLogo(c, 190, 1200, 86, INK); site(c, INK); await out(c, P("2-nasil")); }
+  { const c = mk(1080, 1350); c.fillStyle = "#0a0a0b"; c.fillRect(0, 0, 1080, 1350); text(c, t.films, 72, 180, 124, { max: 936 });
+    LOOKS.forEach((k, i) => { const x = 72 + (i % 3) * 318, y = 370 + Math.floor(i / 3) * 385, im = shot(["bogaz", "masa", "kedi", "eller", "balon", "kadeh"][i], ["aksam", "gunes", "gece", "aksam", "aksam", "aksam"][i], k, 600, 600); c.save(); c.beginPath(); c.roundRect(x, y, 300, 300, 28); c.clip(); c.drawImage(im, x, y, 300, 300); c.restore(); text(c, [t.fn[i]], x + 4, y + 348, 36, { weight: 600 }); });
+    drawLogo(c, 190, 1215, 80, "#fff", YEL); site(c, "#fff"); await out(c, P("3-filmler")); }
+  { const c = mk(1080, 1350); c.fillStyle = YEL; c.fillRect(0, 0, 1080, 1350); text(c, t.mis, 72, 180, 112, { color: INK, max: 936 });
+    t.ml.forEach((x, i) => { const y = 390 + i * 146, ok = i < 3; c.fillStyle = INK; c.beginPath(); c.roundRect(72, y, 936, 122, 40); c.fill(); c.strokeStyle = c.fillStyle = YEL; c.lineWidth = 6; c.beginPath(); c.arc(144, y + 61, 29, 0, 7); ok ? c.fill() : c.stroke(); if (ok) { c.strokeStyle = INK; c.lineWidth = 8; c.lineCap = "round"; c.lineJoin = "round"; c.beginPath(); c.moveTo(131, y + 62); c.lineTo(141, y + 72); c.lineTo(158, y + 50); c.stroke(); } text(c, [x], 204, y + 77, 46, { weight: 600, max: 780 }); });
+    drawLogo(c, 190, 1205, 86, INK); site(c, INK); await out(c, P("4-gorevler")); }
+  { const c = mk(1080, 1350); c.fillStyle = "#b7a6dc"; c.fillRect(0, 0, 1080, 1350); text(c, t.priv, 72, 190, 112, { color: INK, max: 936 }); can(c, 372, 460, 520, YEL, INK); text(c, [t.pp], 72, 1130, 42, { color: INK, weight: 550, max: 936 }); drawLogo(c, 190, 1205, 86, INK); site(c, INK); await out(c, P("5-gizlilik")); }
+  { const c = mk(1080, 1920); c.drawImage(shot("eller", "aksam", "flas", 1080, 1920), 0, 0); scrim(c, 900, 0, "#000000d0"); text(c, t.hero, 540, 440, 132, { align: "center", max: 920 }); text(c, [t.sub], 540, 680, 44, { align: "center", weight: 550, max: 900 }); drawLogo(c, 540, 1480, 130, "#fff", YEL); text(c, [SITE], 540, 1680, 46, { align: "center", weight: 600 }); await out(c, `brand/story/story-${l}.jpg`); }
+}
+{ const c = mk(1080, 1350); c.fillStyle = YEL; c.fillRect(0, 0, 1080, 1350); Object.values(CANS).forEach(([a, b], i) => can(c, 110 + (i % 3) * 312, 190 + Math.floor(i / 3) * 520, 400, a, b)); await out(c, "brand/gonderi/6-kutular.jpg"); }
+s.textContent = "BİTTİ";
+</script>
